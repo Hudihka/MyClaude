@@ -1,0 +1,15 @@
+# Xcode / XcodeGen
+*.xcodeproj
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.swiftpm/
+.build/
+
+# macOS
+.DS_Store
+
+# Secrets (never commit plain keys)
+Secrets.local.*
+*.env
