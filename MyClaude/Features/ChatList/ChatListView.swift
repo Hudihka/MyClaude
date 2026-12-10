@@ -20,7 +20,8 @@ struct ChatListView: View {
             }
             .navigationTitle("Чаты")
             .navigationDestination(for: Chat.self) { chat in
-                ChatView(chat: chat, modelContext: modelContext)
+                ChatView(chat: chat)
+                    .id(chat.persistentModelID)
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {

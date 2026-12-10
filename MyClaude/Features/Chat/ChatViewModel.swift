@@ -73,7 +73,8 @@ final class ChatViewModel {
                 for try await chunk in client.streamReply(to: history) {
                     reply.text += chunk
                 }
-                reply.status = .complete
+                // При отмене AsyncThrowingStream просто завершается, без ошибки.
+                reply.status = Task.isCancelled ? .stopped : .complete
             } catch is CancellationError {
                 reply.status = .stopped
             } catch let error as ChatError {

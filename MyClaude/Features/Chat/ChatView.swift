@@ -2,26 +2,36 @@ import SwiftData
 import SwiftUI
 
 struct ChatView: View {
-    @State private var viewModel: ChatViewModel
+    let chat: Chat
+
+    @Environment(\.modelContext) private var modelContext
+    /// Сообщения берём через @Query: так SwiftUI надёжно видит вставки и удаления.
+    @Query private var messages: [Message]
+    @State private var viewModel: ChatViewModel?
     @FocusState private var isInputFocused: Bool
 
-    init(chat: Chat, modelContext: ModelContext) {
-        _viewModel = State(initialValue: ChatViewModel(chat: chat, modelContext: modelContext))
+    init(chat: Chat) {
+        self.chat = chat
+        let chatID = chat.persistentModelID
+        _messages = Query(
+            filter: #Predicate<Message> { $0.chat?.persistentModelID == chatID },
+            sort: \Message.createdAt
+        )
     }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                if viewModel.chat.isEmpty {
-                    ChatEmptyState { viewModel.send(suggestion: $0) }
+                if messages.isEmpty {
+                    ChatEmptyState { viewModel?.send(suggestion: $0) }
                         .containerRelativeFrame(.vertical)
                 } else {
                     LazyVStack(spacing: 12) {
-                        ForEach(viewModel.chat.sortedMessages) { message in
+                        ForEach(messages) { message in
                             MessageBubble(
                                 message: message,
-                                onRetry: { viewModel.retry(message) },
-                                onDelete: { viewModel.delete(message) }
+                                onRetry: { viewModel?.retry(message) },
+                                onDelete: { viewModel?.delete(message) }
                             )
                             .id(message.id)
                         }
@@ -33,23 +43,31 @@ struct ChatView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .defaultScrollAnchor(.bottom)
-            .onChange(of: viewModel.chat.messages.count) { scrollToBottom(proxy, animated: true) }
-            .onChange(of: viewModel.chat.lastMessage?.text) { scrollToBottom(proxy, animated: false) }
+            .onChange(of: messages.count) { scrollToBottom(proxy, animated: true) }
+            .onChange(of: messages.last?.text) { scrollToBottom(proxy, animated: false) }
             .onChange(of: isInputFocused) { if isInputFocused { scrollToBottom(proxy, animated: true) } }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            ComposerView(
-                text: $viewModel.draft,
-                isGenerating: viewModel.isGenerating,
-                canSend: viewModel.canSend,
-                isFocused: $isInputFocused,
-                onSend: viewModel.send,
-                onStop: viewModel.stop
-            )
+            if let viewModel {
+                ComposerView(
+                    text: Bindable(viewModel).draft,
+                    isGenerating: viewModel.isGenerating,
+                    canSend: viewModel.canSend,
+                    isFocused: $isInputFocused,
+                    onSend: viewModel.send,
+                    onStop: viewModel.stop
+                )
+            }
         }
-        .navigationTitle(viewModel.chat.title)
+        .navigationTitle(chat.title)
         .navigationBarTitleDisplayMode(.inline)
-        .onDisappear { viewModel.stop() }
+        .task {
+            // Модель создаём один раз на экран, а не в init: SwiftUI пересоздаёт View часто.
+            if viewModel == nil {
+                viewModel = ChatViewModel(chat: chat, modelContext: modelContext)
+            }
+        }
+        .onDisappear { viewModel?.stop() }
     }
 
     private static let bottomID = "bottom"

@@ -25,7 +25,17 @@ struct ChatRow: View {
 
     private var preview: String {
         guard let last = chat.lastMessage else { return "Нет сообщений" }
-        let text = last.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch last.status {
+        case .failed: return "⚠︎ " + ChatViewModel.decode(last.errorMessage).title
+        case .streaming where last.text.isEmpty: return "Claude печатает…"
+        default: break
+        }
+        let text = last.text
+            .replacingOccurrences(of: "```", with: "")
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
         return text.isEmpty ? "…" : text
     }
 }
