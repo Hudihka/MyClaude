@@ -22,8 +22,6 @@ struct OfflineBanner: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .background(OnDeviceModel.isAvailable ? Color.orange : Color.red, in: .rect(cornerRadius: 14))
-            .padding(.horizontal)
-            .padding(.bottom, 6)
             .transition(.move(edge: .top).combined(with: .opacity))
             .accessibilityElement(children: .combine)
         }
@@ -41,6 +39,8 @@ extension View {
     func offlineBanner() -> some View {
         safeAreaInset(edge: .top, spacing: 0) {
             OfflineBanner()
+                .padding(.horizontal)
+                .padding(.bottom, 6)
                 .animation(.snappy, value: NetworkMonitor.shared.isOnline)
         }
     }

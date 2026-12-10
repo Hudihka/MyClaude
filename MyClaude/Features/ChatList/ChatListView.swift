@@ -8,17 +8,14 @@ struct ChatListView: View {
     @State private var path: [Chat] = []
     @State private var chatToRename: Chat?
     @State private var renameText = ""
+    private let network = NetworkMonitor.shared
 
     var body: some View {
         NavigationStack(path: $path) {
-            Group {
-                if chats.isEmpty {
-                    emptyState
-                } else {
-                    list
+            list
+                .overlay {
+                    if chats.isEmpty { emptyState }
                 }
-            }
-            .offlineBanner()
             .navigationTitle("Чаты")
             .navigationDestination(for: Chat.self) { chat in
                 ChatView(chat: chat)
@@ -44,6 +41,14 @@ struct ChatListView: View {
 
     private var list: some View {
         List {
+            // Плашка «Нет сети» — отдельная ячейка: прокручивается вместе с чатами и не залезает под заголовок.
+            if !network.isOnline {
+                Section {
+                    OfflineBanner()
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+            }
             ForEach(chats) { chat in
                 NavigationLink(value: chat) {
                     ChatRow(chat: chat)
@@ -60,6 +65,7 @@ struct ChatListView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .animation(.snappy, value: network.isOnline)
     }
 
     private var emptyState: some View {
