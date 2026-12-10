@@ -30,8 +30,14 @@ struct ChatRow: View {
         case .streaming where last.text.isEmpty: return "Claude печатает…"
         default: break
         }
-        let text = last.text
-            .replacingOccurrences(of: "```", with: "")
+        // Превью без разметки: берём текст из отрисованного AttributedString.
+        let plain = MarkdownBlock.parse(last.text).map { block -> String in
+            switch block {
+            case .text(let string): String(MarkdownBlock.inline(string).characters)
+            case .code(_, let code): code
+            }
+        }.joined(separator: " ")
+        let text = plain
             .split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }

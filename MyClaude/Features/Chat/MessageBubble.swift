@@ -34,8 +34,17 @@ struct MessageBubble: View {
         }
     }
 
+    @ViewBuilder
+    private var content: some View {
+        if isUser {
+            Text(message.text)
+        } else {
+            MarkdownContent(text: message.text)
+        }
+    }
+
     private var textBubble: some View {
-        Text(Self.render(message.text))
+        content
             .textSelection(.enabled)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
@@ -51,12 +60,6 @@ struct MessageBubble: View {
                 ShareLink(item: message.text)
                 Button("Удалить", systemImage: "trash", role: .destructive, action: onDelete)
             }
-    }
-
-    /// Инлайн-Markdown (жирный, курсив, код, ссылки) с сохранением переносов строк.
-    static func render(_ text: String) -> AttributedString {
-        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
     }
 }
 

@@ -2,7 +2,16 @@ import Foundation
 
 /// Настройки подключения к Anthropic Messages API.
 enum APIConfig {
-    static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
+    static var endpoint: URL {
+        #if DEBUG
+        // Только для проверки ошибок: MYCLAUDE_API_URL=https://nonexistent.invalid
+        if let override = ProcessInfo.processInfo.environment["MYCLAUDE_API_URL"],
+           let url = URL(string: override) {
+            return url
+        }
+        #endif
+        return URL(string: "https://api.anthropic.com/v1/messages")!
+    }
     static let apiVersion = "2026-10-21"
     /// Модель для чата. Меняется в одном месте.
     static let model = "claude-opus-5-5"
