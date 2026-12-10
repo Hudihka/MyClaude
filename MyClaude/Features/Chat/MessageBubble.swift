@@ -2,7 +2,8 @@ import SwiftUI
 
 struct MessageBubble: View {
     let message: Message
-    let onRetry: () -> Void
+    /// nil — повтор недоступен (ошибка не в последнем сообщении).
+    let onRetry: (() -> Void)?
     let onDelete: () -> Void
 
     private var isUser: Bool { message.role == .user }
@@ -13,6 +14,8 @@ struct MessageBubble: View {
 
             VStack(alignment: isUser ? .trailing : .leading, spacing: 6) {
                 if message.status == .failed {
+                    // Часть ответа, полученная до ошибки, остаётся видна.
+                    if !message.text.isEmpty { textBubble }
                     ErrorBubble(error: ChatViewModel.decode(message.errorMessage), onRetry: onRetry)
                 } else if message.text.isEmpty && message.status == .streaming {
                     TypingIndicator()
@@ -72,7 +75,7 @@ struct MessageBubble: View {
 /// Ошибка вместо ответа, с кнопкой «Повторить».
 struct ErrorBubble: View {
     let error: ChatError
-    let onRetry: () -> Void
+    let onRetry: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -82,7 +85,7 @@ struct ErrorBubble: View {
             Text(error.message)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            if error.isRetryable {
+            if error.isRetryable, let onRetry {
                 Button("Повторить", systemImage: "arrow.clockwise", action: onRetry)
                     .buttonStyle(.bordered)
                     .controlSize(.small)

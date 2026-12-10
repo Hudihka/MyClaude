@@ -72,6 +72,9 @@ struct AnthropicClient: Sendable {
                 continue
             }
         }
+        // Поток закончился без message_stop — соединение оборвалось посреди ответа.
+        try Task.checkCancellation()
+        throw ChatError.connectionLost
     }
 
     private func makeRequest(history: [ChatTurn], apiKey: String) throws -> URLRequest {

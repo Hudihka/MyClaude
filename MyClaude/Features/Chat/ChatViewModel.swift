@@ -55,7 +55,7 @@ final class ChatViewModel {
 
     /// Повторить последний неудавшийся ответ.
     func retry(_ failed: Message) {
-        guard !isGenerating else { return }
+        guard !isGenerating, canReach else { return }
         modelContext.delete(failed)
         save()
         generateReply()
@@ -89,6 +89,8 @@ final class ChatViewModel {
                 reply.status = .stopped
             } catch let error as ChatError {
                 reply.status = .failed
+                // При отказе обрывок ответа не показываем.
+                if error == .refused { reply.text = "" }
                 reply.errorMessage = Self.encode(error)
             } catch {
                 reply.status = .failed
@@ -178,6 +180,8 @@ private struct StoredError: Codable {
         case "overloaded": .overloaded
         case "unauthorized": .unauthorized
         case "refused": .refused
+        case "connectionLost": .connectionLost
+        case "contextTooLong": .contextTooLong
         default: .server(details ?? "Неизвестная ошибка.")
         }
     }

@@ -9,6 +9,9 @@ struct ChatView: View {
     @Query private var messages: [Message]
     @State private var viewModel: ChatViewModel?
     @FocusState private var isInputFocused: Bool
+    @State private var viewportHeight: CGFloat = 0
+    /// Пользователь у нижнего края списка. Если он пролистал выше — не дёргаем его автопрокруткой.
+    @State private var isNearBottom = true
 
     init(chat: Chat) {
         self.chat = chat
@@ -23,14 +26,15 @@ struct ChatView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 if messages.isEmpty {
+                    // Минимум — высота экрана (по центру), но может расти и прокручиваться при крупном шрифте.
                     ChatEmptyState { viewModel?.send(suggestion: $0) }
-                        .containerRelativeFrame(.vertical)
+                        .frame(maxWidth: .infinity, minHeight: viewportHeight)
                 } else {
                     LazyVStack(spacing: 12) {
                         ForEach(messages) { message in
                             MessageBubble(
                                 message: message,
-                                onRetry: { viewModel?.retry(message) },
+                                onRetry: message.id == messages.last?.id ? { viewModel?.retry(message) } : nil,
                                 onDelete: { viewModel?.delete(message) }
                             )
                             .id(message.id)
@@ -42,9 +46,15 @@ struct ChatView: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .defaultScrollAnchor(.bottom)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
+            .defaultScrollAnchor(messages.isEmpty ? .top : .bottom)
             .onChange(of: messages.count) { scrollToBottom(proxy, animated: true) }
-            .onChange(of: messages.last?.text) { scrollToBottom(proxy, animated: false) }
+            .onChange(of: messages.last?.text) { if isNearBottom { scrollToBottom(proxy, animated: false) } }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.containerSize.height >= geometry.contentSize.height - 120
+            } action: { _, nearBottom in
+                isNearBottom = nearBottom
+            }
             .onChange(of: isInputFocused) { if isInputFocused { scrollToBottom(proxy, animated: true) } }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {

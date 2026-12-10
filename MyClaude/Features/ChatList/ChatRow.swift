@@ -2,18 +2,31 @@ import SwiftUI
 
 struct ChatRow: View {
     let chat: Chat
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var title: some View {
+        Text(chat.title).font(.headline)
+    }
+
+    private var date: some View {
+        Text(chat.updatedAt, format: .relative(presentation: .named))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(chat.title)
-                    .font(.headline)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                Text(chat.updatedAt, format: .relative(presentation: .named))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            // При крупном шрифте дата уходит под название, чтобы оба текста не обрезались.
+            if dynamicTypeSize.isAccessibilitySize {
+                title.lineLimit(2)
+                date
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    title.lineLimit(1)
+                    Spacer(minLength: 8)
+                    date
+                }
             }
             Text(preview)
                 .font(.subheadline)

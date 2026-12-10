@@ -12,7 +12,7 @@ struct ChatEmptyState: View {
 
     var body: some View {
         VStack(spacing: 24) {
-            Spacer()
+            Spacer(minLength: 16)
             VStack(spacing: 8) {
                 Image(systemName: "sparkles")
                     .font(.system(size: 44))
@@ -22,12 +22,16 @@ struct ChatEmptyState: View {
                 Text("Напишите сообщение, и Claude ответит.")
                     .foregroundStyle(.secondary)
             }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 24)
             VStack(spacing: 10) {
                 ForEach(suggestions, id: \.self) { suggestion in
                     Button { onSuggestion(suggestion) } label: {
                         Text(suggestion)
                             .font(.subheadline)
                             .multilineTextAlignment(.leading)
+                            // Крупный шрифт: подсказка переносится, а не обрезается.
+                            .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 10)
@@ -37,7 +41,7 @@ struct ChatEmptyState: View {
                 }
             }
             .padding(.horizontal, 24)
-            Spacer()
+            Spacer(minLength: 16)
         }
     }
 }
