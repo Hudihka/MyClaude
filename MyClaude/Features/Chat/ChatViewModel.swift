@@ -1,0 +1,173 @@
+import Foundation
+import Observation
+import SwiftData
+
+/// Логика экрана чата: отправка, стриминг ответа, «Стоп», «Повторить».
+@MainActor
+@Observable
+final class ChatViewModel {
+    let chat: Chat
+    private let modelContext: ModelContext
+    private let client: AnthropicClient
+    private var generationTask: Task<Void, Never>?
+
+    var draft = ""
+    private(set) var isGenerating = false
+
+    init(chat: Chat, modelContext: ModelContext, client: AnthropicClient = AnthropicClient(apiKey: APIKey.value)) {
+        self.chat = chat
+        self.modelContext = modelContext
+        self.client = client
+    }
+
+    var canSend: Bool {
+        !isGenerating && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    // MARK: - Actions
+
+    func send() {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !isGenerating else { return }
+        draft = ""
+
+        if chat.isEmpty || chat.title == Chat.defaultTitle {
+            chat.title = Self.makeTitle(from: text)
+        }
+        append(Message(role: .user, text: text))
+        generateReply()
+    }
+
+    func send(suggestion: String) {
+        draft = suggestion
+        send()
+    }
+
+    func stop() {
+        generationTask?.cancel()
+    }
+
+    /// Повторить последний неудавшийся ответ.
+    func retry(_ failed: Message) {
+        guard !isGenerating else { return }
+        modelContext.delete(failed)
+        save()
+        generateReply()
+    }
+
+    func delete(_ message: Message) {
+        modelContext.delete(message)
+        save()
+    }
+
+    // MARK: - Generation
+
+    private func generateReply() {
+        let history = makeHistory()
+        let reply = Message(role: .assistant, text: "", status: .streaming)
+        append(reply)
+        isGenerating = true
+
+        generationTask = Task { [client] in
+            do {
+                for try await chunk in client.streamReply(to: history) {
+                    reply.text += chunk
+                }
+                reply.status = .complete
+            } catch is CancellationError {
+                reply.status = .stopped
+            } catch let error as ChatError {
+                reply.status = .failed
+                reply.errorMessage = Self.encode(error)
+            } catch {
+                reply.status = .failed
+                reply.errorMessage = Self.encode(.server(error.localizedDescription))
+            }
+            // Пустой остановленный ответ не нужен.
+            if reply.status == .stopped && reply.text.isEmpty {
+                modelContext.delete(reply)
+            }
+            chat.updatedAt = .now
+            isGenerating = false
+            generationTask = nil
+            save()
+        }
+    }
+
+    /// История для API: только состоявшиеся реплики, подряд идущие реплики одной роли склеиваются.
+    private func makeHistory() -> [ChatTurn] {
+        var turns: [ChatTurn] = []
+        for message in chat.sortedMessages {
+            guard message.status == .complete || message.status == .stopped else { continue }
+            let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            let role: ChatTurn.Role = message.role == .user ? .user : .assistant
+            if let last = turns.last, last.role == role {
+                turns[turns.count - 1] = ChatTurn(role: role, content: last.content + "\n\n" + text)
+            } else {
+                turns.append(ChatTurn(role: role, content: text))
+            }
+        }
+        // Диалог должен начинаться с пользователя.
+        while turns.first?.role == .assistant { turns.removeFirst() }
+        return turns
+    }
+
+    // MARK: - Helpers
+
+    private func append(_ message: Message) {
+        message.chat = chat
+        modelContext.insert(message)
+        chat.updatedAt = .now
+        save()
+    }
+
+    private func save() {
+        try? modelContext.save()
+    }
+
+    private static func makeTitle(from text: String) -> String {
+        let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? text
+        return line.count > 40 ? String(line.prefix(40)) + "…" : line
+    }
+
+    // Ошибку храним в сообщении, чтобы она пережила перезапуск.
+    static func encode(_ error: ChatError) -> String {
+        (try? String(data: JSONEncoder().encode(StoredError(error)), encoding: .utf8)) ?? ""
+    }
+
+    static func decode(_ string: String?) -> ChatError {
+        guard let data = string?.data(using: .utf8),
+              let stored = try? JSONDecoder().decode(StoredError.self, from: data) else {
+            return .server(string ?? "Неизвестная ошибка.")
+        }
+        return stored.error
+    }
+}
+
+/// Codable-обёртка над ChatError для хранения в SwiftData.
+private struct StoredError: Codable {
+    let kind: String
+    let details: String?
+
+    init(_ error: ChatError) {
+        switch error {
+        case .server(let text): kind = "server"; details = text
+        default: kind = "\(error)"; details = nil
+        }
+    }
+
+    var error: ChatError {
+        switch kind {
+        case "missingAPIKey": .missingAPIKey
+        case "noInternet": .noInternet
+        case "timeout": .timeout
+        case "rateLimited": .rateLimited
+        case "quotaExceeded": .quotaExceeded
+        case "overloaded": .overloaded
+        case "unauthorized": .unauthorized
+        case "refused": .refused
+        default: .server(details ?? "Неизвестная ошибка.")
+        }
+    }
+}

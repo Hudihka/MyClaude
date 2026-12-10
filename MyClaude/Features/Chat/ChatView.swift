@@ -1,32 +1,64 @@
 import SwiftData
 import SwiftUI
 
-/// Экран переписки. Пока только отображение истории; ввод и стриминг — на следующих шагах.
 struct ChatView: View {
-    let chat: Chat
+    @State private var viewModel: ChatViewModel
+    @FocusState private var isInputFocused: Bool
+
+    init(chat: Chat, modelContext: ModelContext) {
+        _viewModel = State(initialValue: ChatViewModel(chat: chat, modelContext: modelContext))
+    }
 
     var body: some View {
-        Group {
-            if chat.isEmpty {
-                ContentUnavailableView(
-                    "Начните разговор",
-                    systemImage: "sparkles",
-                    description: Text("Напишите сообщение, и Claude ответит.")
-                )
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 12) {
-                        ForEach(chat.sortedMessages) { message in
-                            Text(message.text)
-                                .frame(maxWidth: .infinity,
-                                       alignment: message.role == .user ? .trailing : .leading)
+        ScrollViewReader { proxy in
+            ScrollView {
+                if viewModel.chat.isEmpty {
+                    ChatEmptyState { viewModel.send(suggestion: $0) }
+                        .containerRelativeFrame(.vertical)
+                } else {
+                    LazyVStack(spacing: 12) {
+                        ForEach(viewModel.chat.sortedMessages) { message in
+                            MessageBubble(
+                                message: message,
+                                onRetry: { viewModel.retry(message) },
+                                onDelete: { viewModel.delete(message) }
+                            )
+                            .id(message.id)
                         }
+                        Color.clear.frame(height: 1).id(Self.bottomID)
                     }
-                    .padding()
+                    .padding(.horizontal)
+                    .padding(.vertical, 12)
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
+            .defaultScrollAnchor(.bottom)
+            .onChange(of: viewModel.chat.messages.count) { scrollToBottom(proxy, animated: true) }
+            .onChange(of: viewModel.chat.lastMessage?.text) { scrollToBottom(proxy, animated: false) }
+            .onChange(of: isInputFocused) { if isInputFocused { scrollToBottom(proxy, animated: true) } }
         }
-        .navigationTitle(chat.title)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            ComposerView(
+                text: $viewModel.draft,
+                isGenerating: viewModel.isGenerating,
+                canSend: viewModel.canSend,
+                isFocused: $isInputFocused,
+                onSend: viewModel.send,
+                onStop: viewModel.stop
+            )
+        }
+        .navigationTitle(viewModel.chat.title)
         .navigationBarTitleDisplayMode(.inline)
+        .onDisappear { viewModel.stop() }
+    }
+
+    private static let bottomID = "bottom"
+
+    private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool) {
+        if animated {
+            withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
+        } else {
+            proxy.scrollTo(Self.bottomID, anchor: .bottom)
+        }
     }
 }

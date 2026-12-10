@@ -23,8 +23,8 @@ final class Message {
     var text: String
     var createdAt: Date
     // Перечисления храним строками: так проще миграции SwiftData.
-    private var roleRaw: String
-    private var statusRaw: String
+    var roleRaw: String
+    var statusRaw: String
     var errorMessage: String?
     var chat: Chat?
 
