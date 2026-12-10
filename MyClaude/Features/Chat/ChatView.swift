@@ -59,6 +59,7 @@ struct ChatView: View {
                 )
             }
         }
+        .offlineBanner()
         .navigationTitle(chat.title)
         .navigationBarTitleDisplayMode(.inline)
         .task {

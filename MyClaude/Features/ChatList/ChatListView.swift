@@ -18,12 +18,18 @@ struct ChatListView: View {
                     list
                 }
             }
+            .offlineBanner()
             .navigationTitle("Чаты")
             .navigationDestination(for: Chat.self) { chat in
                 ChatView(chat: chat)
                     .id(chat.persistentModelID)
             }
             .toolbar {
+                #if DEBUG
+                ToolbarItem(placement: .topBarLeading) {
+                    DebugOfflineMenu()
+                }
+                #endif
                 ToolbarItem(placement: .primaryAction) {
                     Button(action: startNewChat) {
                         Image(systemName: "square.and.pencil")

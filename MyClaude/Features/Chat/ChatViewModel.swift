@@ -10,6 +10,7 @@ final class ChatViewModel {
     private let modelContext: ModelContext
     private let client: AnthropicClient
     private var generationTask: Task<Void, Never>?
+    private let network = NetworkMonitor.shared
 
     var draft = ""
     private(set) var isGenerating = false
@@ -21,14 +22,19 @@ final class ChatViewModel {
     }
 
     var canSend: Bool {
-        !isGenerating && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !isGenerating && canReach && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Есть кому ответить: Claude по сети или локальная модель.
+    var canReach: Bool {
+        network.isOnline || OnDeviceModel.isAvailable
     }
 
     // MARK: - Actions
 
     func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !isGenerating else { return }
+        guard !text.isEmpty, !isGenerating, canReach else { return }
         draft = ""
 
         if chat.isEmpty || chat.title == Chat.defaultTitle {
@@ -65,12 +71,16 @@ final class ChatViewModel {
     private func generateReply() {
         let history = makeHistory()
         let reply = Message(role: .assistant, text: "", status: .streaming)
+        // Без сети отвечает локальная модель Apple (если она есть на устройстве).
+        let onDevice = !network.isOnline
+        reply.isOnDevice = onDevice
         append(reply)
         isGenerating = true
 
-        generationTask = Task { [client] in
+        let stream = onDevice ? OnDeviceModel.streamReply(to: history) : client.streamReply(to: history)
+        generationTask = Task {
             do {
-                for try await chunk in client.streamReply(to: history) {
+                for try await chunk in stream {
                     reply.text += chunk
                 }
                 // При отмене AsyncThrowingStream просто завершается, без ошибки.

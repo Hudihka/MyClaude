@@ -23,6 +23,12 @@ struct MessageBubble: View {
                     textBubble
                 }
 
+                if message.isOnDevice && message.status != .failed {
+                    Label("Ответ на устройстве, без сети", systemImage: "iphone")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 if message.status == .stopped {
                     Label("Генерация остановлена", systemImage: "stop.circle")
                         .font(.caption)
