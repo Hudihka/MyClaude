@@ -13,3 +13,6 @@ xcuserdata/
 # Secrets (never commit plain keys)
 Secrets.local.*
 *.env
+
+# Логи Claude Code (~90 МБ) кладём в архив для проверки, но не в git: GitHub не любит файлы больше 50–100 МБ.
+ai-logs/claude-code/
