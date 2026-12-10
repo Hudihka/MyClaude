@@ -25,11 +25,6 @@ struct ChatListView: View {
                     .id(chat.persistentModelID)
             }
             .toolbar {
-                #if DEBUG
-                ToolbarItem(placement: .topBarLeading) {
-                    DebugOfflineMenu()
-                }
-                #endif
                 ToolbarItem(placement: .primaryAction) {
                     Button(action: startNewChat) {
                         Image(systemName: "square.and.pencil")

@@ -3,7 +3,6 @@ import Network
 import Observation
 
 /// Следит за подключением к интернету через системный NWPathMonitor.
-/// В отладочной сборке можно принудительно включить «офлайн», не отключая сеть.
 @MainActor
 @Observable
 final class NetworkMonitor {
@@ -12,22 +11,19 @@ final class NetworkMonitor {
     /// Есть ли сеть по данным системы.
     private(set) var isPathSatisfied = true
 
-    /// Отладочный переключатель «Принудительно офлайн». Запоминается между запусками.
-    var forceOffline: Bool {
-        didSet { UserDefaults.standard.set(forceOffline, forKey: Self.forceOfflineKey) }
-    }
+    /// Только для автоматических проверок в отладочной сборке: MYCLAUDE_FORCE_OFFLINE=1 при запуске.
+    private let forceOffline: Bool
 
     /// Итог: можно ли идти в Claude.
     var isOnline: Bool { isPathSatisfied && !forceOffline }
 
     private let monitor = NWPathMonitor()
-    private static let forceOfflineKey = "debug.forceOffline"
 
     private init() {
+        // Убираем значение бывшего переключателя «Принудительно офлайн», чтобы приложение не застряло офлайн.
+        UserDefaults.standard.removeObject(forKey: "debug.forceOffline")
         #if DEBUG
-        // Для автоматических проверок: MYCLAUDE_FORCE_OFFLINE=1 при запуске.
-        let fromEnvironment = ProcessInfo.processInfo.environment["MYCLAUDE_FORCE_OFFLINE"] == "1"
-        forceOffline = fromEnvironment || UserDefaults.standard.bool(forKey: Self.forceOfflineKey)
+        forceOffline = ProcessInfo.processInfo.environment["MYCLAUDE_FORCE_OFFLINE"] == "1"
         #else
         forceOffline = false
         #endif

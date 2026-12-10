@@ -63,8 +63,25 @@ enum MarkdownBlock: Equatable {
         return blocks
     }
 
-    /// Инлайн-разметка + упрощение блочных элементов, которые AttributedString не рисует.
+    /// Инлайн-разметка с кэшем. При стриминге меняется только последний абзац,
+    /// остальные берутся из кэша, а не разбираются заново на каждое обновление.
+    @MainActor
     static func inline(_ text: String) -> AttributedString {
+        let key = text as NSString
+        if let cached = inlineCache.object(forKey: key) { return cached.value }
+        let value = parseInline(text)
+        inlineCache.setObject(CachedInline(value), forKey: key)
+        return value
+    }
+
+    @MainActor private static let inlineCache: NSCache<NSString, CachedInline> = {
+        let cache = NSCache<NSString, CachedInline>()
+        cache.countLimit = 500
+        return cache
+    }()
+
+    /// Инлайн-разметка + упрощение блочных элементов, которые AttributedString не рисует.
+    private static func parseInline(_ text: String) -> AttributedString {
         let prepared = text
             .split(separator: "\n", omittingEmptySubsequences: false)
             .map { line -> String in
@@ -82,6 +99,11 @@ enum MarkdownBlock: Equatable {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         return (try? AttributedString(markdown: prepared, options: options)) ?? AttributedString(text)
     }
+}
+
+private final class CachedInline {
+    let value: AttributedString
+    init(_ value: AttributedString) { self.value = value }
 }
 
 /// Блок кода: моноширинный шрифт, горизонтальная прокрутка, кнопка «Скопировать».

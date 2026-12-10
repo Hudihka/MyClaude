@@ -10,7 +10,7 @@ struct OfflineBanner: View {
                 Image(systemName: "wifi.slash")
                     .font(.subheadline.weight(.semibold))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(network.forceOffline ? "Офлайн-режим (отладка)" : "Нет подключения к интернету")
+                    Text("Нет подключения к интернету")
                         .font(.subheadline.weight(.semibold))
                     Text(detail)
                         .font(.caption)
@@ -45,16 +45,3 @@ extension View {
         }
     }
 }
-
-#if DEBUG
-/// Переключатель «Принудительно офлайн» в отладочной сборке.
-struct DebugOfflineMenu: View {
-    @Bindable private var network = NetworkMonitor.shared
-
-    var body: some View {
-        Menu("Отладка", systemImage: "ladybug") {
-            Toggle("Принудительно офлайн", systemImage: "wifi.slash", isOn: $network.forceOffline)
-        }
-    }
-}
-#endif

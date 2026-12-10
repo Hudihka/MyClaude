@@ -79,20 +79,36 @@ final class ChatViewModel {
 
         let stream = onDevice ? OnDeviceModel.streamReply(to: history) : client.streamReply(to: history)
         generationTask = Task {
+            // Токены приходят десятками в секунду. Если писать каждый в SwiftData, экран
+            // перерисовывается и заново разбирает Markdown на каждый токен — отсюда фризы.
+            // Копим текст и сбрасываем в сообщение не чаще раза в ~80 мс.
+            var pending = ""
+            var lastFlush = ContinuousClock.now
+            func flush() {
+                guard !pending.isEmpty else { return }
+                reply.text += pending
+                pending = ""
+                lastFlush = .now
+            }
             do {
                 for try await chunk in stream {
-                    reply.text += chunk
+                    pending += chunk
+                    if ContinuousClock.now - lastFlush >= Self.flushInterval { flush() }
                 }
+                flush()
                 // При отмене AsyncThrowingStream просто завершается, без ошибки.
                 reply.status = Task.isCancelled ? .stopped : .complete
             } catch is CancellationError {
+                flush()
                 reply.status = .stopped
             } catch let error as ChatError {
+                flush()
                 reply.status = .failed
                 // При отказе обрывок ответа не показываем.
                 if error == .refused { reply.text = "" }
                 reply.errorMessage = Self.encode(error)
             } catch {
+                flush()
                 reply.status = .failed
                 reply.errorMessage = Self.encode(.server(error.localizedDescription))
             }
@@ -127,6 +143,9 @@ final class ChatViewModel {
     }
 
     // MARK: - Helpers
+
+    /// Как часто показывать новые токены: ~12 раз в секунду — плавно для глаза и дёшево для UI.
+    private static let flushInterval: Duration = .milliseconds(80)
 
     private func append(_ message: Message) {
         message.chat = chat
