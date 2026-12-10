@@ -58,6 +58,7 @@ echo "==> Запуск в симуляторе"
 xcrun simctl boot "$SIM_ID" 2>/dev/null || true
 open -a Simulator
 xcrun simctl bootstatus "$SIM_ID" -b >/dev/null
+xcrun simctl terminate "$SIM_ID" "$BUNDLE_ID" 2>/dev/null || true
 xcrun simctl install "$SIM_ID" "$APP_PATH"
 xcrun simctl launch "$SIM_ID" "$BUNDLE_ID" >/dev/null
 
